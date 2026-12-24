@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#fafaf8" />
+    <title>Dispatch simulator · Tomato Relay</title>
+    <link rel="icon" href="/assets/relay.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="module" src="/assets/demo.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav class="shell">
+        <a class="brand" href="/"
+          ><img src="/assets/relay.svg" width="42" alt="" />Tomato<span>Relay</span></a
+        >
+        <div class="right">
+          <span id="connection"><i></i>Connecting</span
+          ><a class="docs" href="/docs" target="_blank" rel="noopener"
+            ><span data-icon="book"></span>API docs<span data-icon="external"></span
+          ></a>
+        </div>
+      </nav>
+    </header>
+    <main class="shell">
+      <div class="intro">
+        <div>
+          <h1>Dispatch simulator</h1>
+          <p>Follow a sample order through the live API, from payment to doorstep.</p>
+        </div>
+        <div class="buttons">
+          <button id="speed" title="Cycle through 1×, 2× and 4× speed">
+            <span data-icon="speed"></span><span>1× speed</span>
+          </button>
+          <button class="primary" id="toggle" disabled><span data-icon="pause"></span>Pause</button>
+        </div>
+      </div>
+      <div class="error" role="alert" hidden></div>
+      <div class="dashboard">
+        <section class="map panel" aria-label="Illustrated live route in Bengaluru">
+          <div class="cartography" id="map"></div>
+          <div class="floating place"><span data-icon="pin"></span>Bengaluru, IN</div>
+          <div class="floating zoom">
+            <button id="plus" aria-label="Zoom in"><span data-icon="plus"></span></button
+            ><button id="minus" aria-label="Zoom out"><span data-icon="minus"></span></button>
+            <button id="center" aria-label="Recenter map"><span data-icon="focus"></span></button>
+          </div>
+          <div class="floating eta">
+            <div class="eta-icon" data-icon="clock"></div>
+            <div>
+              <small id="eta-label">Estimated arrival</small><strong id="eta">Calculating…</strong>
+            </div>
+          </div>
+          <span class="map-note">Simulated route</span>
+        </section>
+        <section class="panel order">
+          <div class="id-row">
+            <button id="copy" title="Copy full order ID">
+              <span id="number">New order</span><span data-icon="copy"></span></button
+            ><span class="paid"><span data-icon="checked"></span><span id="paid">Pending</span></span>
+          </div>
+          <div class="food">
+            <div class="food-icon" data-icon="pizza"></div>
+            <div>
+              <h2>Margherita pizza</h2>
+              <small>1 item · Church Street</small>
+            </div>
+            <strong id="total"></strong>
+          </div>
+          <div class="divider"></div>
+          <h3>Order progress</h3>
+          <ol id="steps">
+            <li>Order placed</li>
+            <li>Restaurant accepted</li>
+            <li>Ready for pickup</li>
+            <li>Rider assigned</li>
+            <li>Out for delivery</li>
+            <li>Delivered</li>
+          </ol>
+          <div class="foot">
+            <span data-icon="bike"></span><span id="rider">Waiting for dispatch</span
+            ><span id="signal" data-icon="signal"></span>
+          </div>
+        </section>
+      </div>
+      <div class="bottom">
+        <section class="panel feed">
+          <div class="row">
+            <h3><span data-icon="terminal"></span>Event stream</h3>
+            <button class="quiet" id="events">View all<span data-icon="arrow"></span></button>
+          </div>
+          <div id="log"></div>
+        </section>
+        <section class="panel support">
+          <h3><span class="spark" data-icon="spark"></span>Ask Relay</h3>
+          <p id="answer" aria-live="polite">Ask about this order using live tracking data.</p>
+          <div class="suggestions">
+            <button>Where is my order?</button><button>Why is it late?</button>
+          </div>
+          <form>
+            <input
+              aria-label="Order question"
+              placeholder="Ask about your order…"
+              required
+              maxlength="500"
+            /><button aria-label="Ask" type="submit"><span data-icon="send"></span></button>
+          </form>
+        </section>
+      </div>
+      <footer><span>Tomato Relay</span><span>Dispatch sandbox · No real orders or charges</span></footer>
+    </main>
+    <dialog>
+      <div class="row">
+        <h2>Event stream</h2>
+        <button id="close" aria-label="Close"><span data-icon="x"></span></button>
+      </div>
+      <p>Recorded in this browser session. Expand an event to inspect the response.</p>
+      <div id="details"></div>
+    </dialog>
+  </body>
+</html>
