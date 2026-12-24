@@ -16,6 +16,7 @@ import { createOrder, transition } from './orders.js';
 import { accept, inbox, ping, startWorkers } from './dispatch.js';
 import { pay, verifyPayment, signPayment } from './payments.js';
 import { ask, classifyDelay } from './support.js';
+import { documentRoute } from './openapi.js';
 import { Gateway, snapshot, routeFor } from './tracking.js';
 import {
   askBody,
@@ -66,6 +67,7 @@ export async function buildApp(config: Config, db: Pool, options = { workers: tr
       new AppError(429, 'RATE_LIMITED', 'Too many requests. Retry after the current window.'),
   });
   await app.register(swagger, {
+    transform: documentRoute,
     openapi: {
       info: {
         title: 'Tomato Relay',
@@ -193,7 +195,7 @@ export async function buildApp(config: Config, db: Pool, options = { workers: tr
           description:
             'Sign the literal timestamp, a dot and the unmodified JSON bytes using HMAC-SHA256. Timestamp tolerance is 300 seconds. Replays return 409.',
           headers: T.Object({
-            'x-signature': T.Optional(T.String({ description: 't=<Unix seconds>,v1=<hex MAC>' })),
+            'x-signature': T.String({ description: 't=<Unix seconds>,v1=<hex MAC>' }),
           }),
           body: paymentBody,
         },

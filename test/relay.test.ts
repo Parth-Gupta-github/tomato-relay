@@ -135,6 +135,21 @@ async function drain() {
 test('OpenAPI lists the contract, invalid inputs and JWT failures share the same envelope', async () => {
   const schema = (await (await fetch(base + '/docs/json')).json()) as any;
   assert.ok(schema.paths['/api/riders/{id}/offers/{offerId}/accept'].post);
+  assert.ok(
+    schema.paths['/api/orders'].post.responses[201].content['application/json'].schema.properties.total,
+  );
+  assert.ok(
+    schema.paths['/api/orders/{id}/track'].get.responses[200].content['text/event-stream'].schema
+      .properties.rider_location,
+  );
+  assert.equal(
+    schema.paths['/api/eval/actors'].post.requestBody.content['application/json'].schema.example.riders,
+    2,
+  );
+  assert.ok(
+    schema.paths['/api/orders'].post.responses.default.content['application/json'].schema.properties
+      .error,
+  );
   assert.equal((await fetch(base + '/docs')).status, 200);
   const f = await actors();
   assert.equal((await call('orders/' + randomUUID())).status, 401);
@@ -331,6 +346,81 @@ test('grounded support, private order data, ops history and rate limiting', asyn
   const results = await Promise.all(Array.from({ length: 60 }, () => ask(f.customer, 'status')));
   assert.equal(results.filter((r) => r.status === 429).length, 2);
 });
+test('a new worker pool recovers a pending job and safely contends for capacity', async () => {
+  const f = await actors(1, 1);
+  const id = await ready(f);
+  const second = connect(config);
+  try {
+    await Promise.all([dispatchOne(second), dispatchOne(db), dispatchOne(second)]);
+    const active = await offers(f.riders[0]);
+    assert.equal(active.length, 1);
+    assert.equal(active[0].order_id, id);
+    const result = await second.query('SELECT count(*)::int AS n FROM reservations WHERE order_id=$1', [
+      id,
+    ]);
+    assert.equal(result.rows[0].n, 1);
+    await move(id, f.shop, 'CANCELLED');
+    assert.equal((await take(f.riders[0], active[0].offer_id)).status, 409);
+  } finally {
+    await second.end();
+  }
+});
+
+test('an acceptance waiting on the order lock cannot cross its deadline', async () => {
+  const f = await actors(1, 1),
+    r = f.riders[0],
+    id = await ready(f);
+  await drain();
+  const [offer] = await offers(r);
+  const lock = await db.connect();
+  try {
+    await lock.query('BEGIN');
+    await lock.query('SELECT id FROM orders WHERE id=$1 FOR UPDATE', [id]);
+    await lock.query(
+      "UPDATE offers SET expires_at=clock_timestamp()+interval '200 milliseconds' WHERE id=$1",
+      [offer.offer_id],
+    );
+    const attempt = take(r, offer.offer_id);
+    await sleep(350);
+    await lock.query('COMMIT');
+    assert.equal((await attempt).status, 409);
+    assert.equal((await call('orders/' + id, f.customer)).json.rider_id, null);
+  } catch (e) {
+    await lock.query('ROLLBACK');
+    throw e;
+  } finally {
+    lock.release();
+  }
+  await move(id, f.shop, 'CANCELLED');
+});
+
+test('an isolated evaluation fleet cannot dispatch or order against another fleet', async () => {
+  const f = await actors(0),
+    g = await actors(1);
+  await ping(g.riders[0], f.near.lat, f.near.lng);
+  const id = await ready(f);
+  await drain();
+  assert.equal((await offers(g.riders[0])).length, 0);
+  assert.equal((await place({ ...f, shop: g.shop })).status, 404);
+  await move(id, f.shop, 'CANCELLED');
+});
+
+test('public test and demo routes can both be disabled', async () => {
+  const locked = await buildApp({ ...config, eval: false, demo: false }, db, {
+    workers: false,
+    logger: false,
+  });
+  try {
+    for (const url of ['/api/eval/actors', '/api/demo/session']) {
+      const res = await locked.inject({ method: 'POST', url });
+      assert.equal(res.statusCode, 404);
+      assert.equal(res.json().error.code, 'NOT_FOUND');
+    }
+  } finally {
+    await locked.close();
+  }
+});
+
 test('demo is isolated from evaluation riders and uses a real signed payment', async () => {
   const demo = await call('demo/session', undefined, undefined, {}, 'POST');
   const { order_id, customer, restaurant, rider } = demo.json;
