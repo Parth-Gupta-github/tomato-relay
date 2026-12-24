@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!tsconfig.json
+!src/
+!src/**
+!scripts/
+!scripts/fonts.mjs
+!public/
+!public/**
+public/fonts/
+!db/
+!db/*.sql

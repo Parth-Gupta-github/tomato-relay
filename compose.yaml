@@ -1,0 +1,41 @@
+services:
+  db:
+    image: postgres:17-bookworm
+    ports:
+      - "127.0.0.1:55438:5432"
+    environment:
+      POSTGRES_USER: relay
+      POSTGRES_DB: relay
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run npm run setup first}
+    volumes:
+      - relay_data:/var/lib/postgresql/data
+      - ./scripts/test-database.sql:/docker-entrypoint-initdb.d/01-test.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U relay -d relay"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://relay:${POSTGRES_PASSWORD}@db:5432/relay
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?Set WEBHOOK_SECRET}
+      ENABLE_EVAL: ${ENABLE_EVAL:-false}
+      ENABLE_DEMO: ${ENABLE_DEMO:-false}
+      WORKERS: ${WORKERS:-3}
+      POOL_SIZE: ${POOL_SIZE:-20}
+      HOST: 0.0.0.0
+      PORT: 3000
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+volumes:
+  relay_data:
