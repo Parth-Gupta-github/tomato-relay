@@ -2,7 +2,9 @@
 
 A payment-gated food delivery API with a durable dispatch queue, capacity reservations and live customer tracking. The browser simulator runs a real order through the service, using a signed mock payment and an illustrated Bengaluru route.
 
-**[Architecture](ARCHITECTURE.md) · [Verification](docs/VERIFICATION.md) · [Railway deployment](docs/RAILWAY.md) · [Code walkthrough](docs/WALKTHROUGH.md)**
+**[Architecture](ARCHITECTURE.md) · [Verification](docs/VERIFICATION.md) · [Free deployment](docs/FREE_DEPLOYMENT.md) · [Code walkthrough](docs/WALKTHROUGH.md)**
+
+Deploy with the [Render Blueprint](render.yaml) and a Neon Free database. The [no-card setup guide](docs/FREE_DEPLOYMENT.md) covers secrets, the idle-worker setting and first-request delays. Render Free can take about a minute to wake after 15 idle minutes.
 
 ![Dispatch simulator with a moving rider, changing ETA, order timeline and API event stream](docs/simulator.png)
 
@@ -133,7 +135,7 @@ The simulator defaults to 200 orders and 100 riders. Set `ORDERS=300` for the ev
 | M7 | Local intent model, fact-bound tools, operations delay classification | Support and access tests |
 | G1–G2 | Race tests and 200-order moving-fleet simulator | [Test source](test/relay.test.ts) and [simulator](scripts/simulate.ts) |
 | Bonus | Combined pickups, demand-aware search radius, per-subject limits | Route, surge and 429 assertions |
-| Hosting | Dockerfile, Compose and [Railway guide](docs/RAILWAY.md) | Local verification only. Public deployment remains to be verified. |
+| Hosting | Dockerfile, Compose, [Render and Neon](docs/FREE_DEPLOYMENT.md) and [optional Railway setup](docs/RAILWAY.md) | Local verification only. Public deployment remains to be verified. |
 
 ## AI usage log
 

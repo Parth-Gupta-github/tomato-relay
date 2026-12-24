@@ -103,14 +103,13 @@ export class Gateway {
     private url: string,
     private log: (e: unknown) => void,
   ) {}
-  async start() {
-    await this.listen();
+  start() {
     this.timer = setInterval(() => {
       for (const [id, channel] of this.streams) if (Date.now() - channel.last > 4500) this.publish(id);
     }, 1000);
   }
   private async listen() {
-    if (this.closed) return;
+    if (this.closed || this.listener || !this.streams.size) return;
     const client = new pg.Client({
       connectionString: this.url,
       keepAlive: true,
@@ -134,8 +133,10 @@ export class Gateway {
     try {
       await client.connect();
       await client.query('LISTEN relay_orders');
+      if (this.listener !== client) return;
       for (const id of this.streams.keys()) this.publish(id);
     } catch (e) {
+      if (this.listener !== client) return;
       this.log(e);
       reconnect();
     }
@@ -152,8 +153,17 @@ export class Gateway {
       clearTimeout(limit);
       channel.clients.delete(res);
       if (!channel.clients.size) this.streams.delete(id);
+      if (!this.streams.size) void this.disconnect();
     });
+    // No idle LISTEN session to reconnect when a serverless database suspends.
+    void this.listen();
     this.publish(id);
+  }
+  private async disconnect() {
+    clearTimeout(this.retry);
+    const client = this.listener;
+    this.listener = undefined;
+    await client?.end().catch(() => {});
   }
   private async publish(id: string) {
     const channel = this.streams.get(id);
@@ -185,6 +195,6 @@ export class Gateway {
     clearInterval(this.timer);
     clearTimeout(this.retry);
     for (const channel of this.streams.values()) for (const client of channel.clients) client.end();
-    await this.listener?.end();
+    await this.disconnect();
   }
 }

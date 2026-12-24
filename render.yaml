@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - type: web
+    name: tomato-relay
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: "off"
+    healthCheckPath: /live
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: WEBHOOK_SECRET
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ENABLE_EVAL
+        value: "true"
+      - key: ENABLE_DEMO
+        value: "true"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: PARK_IDLE_WORKERS
+        value: "true"
+      - key: WORKERS
+        value: "3"
+      - key: POOL_SIZE
+        value: "12"

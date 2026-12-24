@@ -421,6 +421,51 @@ test('public test and demo routes can both be disabled', async () => {
   }
 });
 
+test('single-instance workers stop polling on an empty queue, wake on READY and retry without requests', async () => {
+  const isolated = connect(config);
+  let acquisitions = 0;
+  isolated.on('acquire', () => acquisitions++);
+  const service = await buildApp({ ...config, workers: 2, parkIdleWorkers: true }, isolated, {
+    workers: true,
+    logger: false,
+  });
+  const original = base;
+  try {
+    base = await service.listen({ port: 0, host: '127.0.0.1' });
+    for (let i = 0; i < 100 && (acquisitions < 4 || isolated.idleCount !== isolated.totalCount); i++)
+      await sleep(20);
+    assert.ok(acquisitions >= 4);
+    const initial = acquisitions;
+    for (let i = 0; i < 4; i++) {
+      assert.equal((await service.inject({ url: '/live' })).statusCode, 200);
+      await sleep(100);
+    }
+    assert.equal(acquisitions, initial, 'Idle queue or host probes consumed database time');
+    const f = await actors(1);
+    const rider = f.riders[0];
+    await ping(rider, f.near.lat, 78.5);
+    const id = await ready(f);
+    for (let i = 0; i < 80; i++) {
+      const job = await db.query('SELECT attempts FROM dispatch_jobs WHERE order_id=$1', [id]);
+      if (job.rows[0]?.attempts > 0) break;
+      await sleep(20);
+    }
+    assert.equal((await offers(rider)).length, 0);
+    await ping(rider, f.near.lat, f.near.lng);
+    for (let i = 0; i < 100; i++) {
+      const offer = await db.query('SELECT id FROM offers WHERE order_id=$1', [id]);
+      if (offer.rowCount) break;
+      await sleep(25);
+    }
+    assert.equal((await offers(rider))[0]?.order_id, id);
+    await move(id, f.shop, 'CANCELLED');
+  } finally {
+    base = original;
+    await service.close();
+    await isolated.end();
+  }
+});
+
 test('demo is isolated from evaluation riders and uses a real signed payment', async () => {
   const demo = await call('demo/session', undefined, undefined, {}, 'POST');
   const { order_id, customer, restaurant, rider } = demo.json;

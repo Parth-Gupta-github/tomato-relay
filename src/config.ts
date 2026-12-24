@@ -21,6 +21,7 @@ export function settings() {
     host: process.env.HOST || '0.0.0.0',
     port: integer('PORT', 3000, 65535),
     workers: integer('WORKERS', 3, 12),
+    parkIdleWorkers: process.env.PARK_IDLE_WORKERS === 'true',
     poolSize: integer('POOL_SIZE', 20, 100),
     proxyHops: process.env.TRUST_PROXY_HOPS === '1' ? 1 : 0,
   };

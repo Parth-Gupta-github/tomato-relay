@@ -53,6 +53,7 @@ export async function buildApp(config: Config, db: Pool, options = { workers: tr
   }).withTypeProvider<TypeBoxTypeProvider>();
   const log = (err: unknown) => app.log.error({ err }, 'Relay background task failed');
   const gateway = new Gateway(db, config.url, log);
+  let workers: ReturnType<typeof startWorkers> | undefined;
   await app.register(jwt, {
     secret: config.jwt,
     sign: { expiresIn: '24h', iss: 'tomato-relay' },
@@ -130,6 +131,10 @@ export async function buildApp(config: Config, db: Pool, options = { workers: tr
       return { status: 'ok', demo: config.demo, eval: config.eval };
     },
   );
+  // Host probes must not wake a sleeping database. /health still tests readiness.
+  app.get('/live', { schema: { hide: true }, config: { rateLimit: false } }, async () => ({
+    status: 'ok',
+  }));
   if (config.eval)
     app.post(
       '/api/eval/actors',
@@ -234,7 +239,12 @@ export async function buildApp(config: Config, db: Pool, options = { workers: tr
           body: statusBody,
         },
       },
-      (req) => transition(db, req.user, req.params.id, req.body.status),
+      async (req) => {
+        const order = await transition(db, req.user, req.params.id, req.body.status);
+        // Only signal after COMMIT. Matching stays entirely in the background loops.
+        if (config.parkIdleWorkers && order.status === 'READY') workers?.wake();
+        return order;
+      },
     );
     api.get(
       '/api/orders/:id',
@@ -343,10 +353,10 @@ export async function buildApp(config: Config, db: Pool, options = { workers: tr
     wildcard: true,
   });
   app.get('/', { schema: { hide: true } }, (_, reply) => reply.sendFile('index.html'));
-  await gateway.start();
-  const stop = options.workers ? startWorkers(db, config.workers, log) : async () => {};
+  gateway.start();
+  if (options.workers) workers = startWorkers(db, config.workers, log, config.parkIdleWorkers);
   app.addHook('preClose', async () => {
-    await stop();
+    await workers?.stop();
     await gateway.close();
   });
   return app;

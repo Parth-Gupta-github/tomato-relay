@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import type { Pool, PoolClient } from 'pg';
 import { transaction } from './db.js';
 import { fail, lockOrder, present, record, type Order, type Point } from './domain.js';
@@ -151,23 +150,53 @@ export async function dispatchOne(db: Pool) {
   });
 }
 
-export function startWorkers(db: Pool, count: number, log: (e: unknown) => void) {
-  const controller = new AbortController();
+export function startWorkers(db: Pool, count: number, log: (e: unknown) => void, parkIdle = false) {
+  let stopping = false;
+  let generation = 0;
+  const sleepers = new Set<() => void>();
+  function wake() {
+    generation++;
+    for (const resume of sleepers) resume();
+  }
+  function wait(delay: number | undefined) {
+    return new Promise<void>((resolve) => {
+      function resume() {
+        clearTimeout(timer);
+        sleepers.delete(resume);
+        resolve();
+      }
+      const timer = delay === undefined ? undefined : setTimeout(resume, delay);
+      sleepers.add(resume);
+    });
+  }
   async function run() {
-    while (!controller.signal.aborted) {
-      let next = 100;
+    while (!stopping) {
+      const before = generation;
+      let next: number | undefined = 100;
       try {
         if (await dispatchOne(db)) continue;
+        if (parkIdle) {
+          // The queue owns deadlines, including retries when no rider is available.
+          const { rows } = await db.query<{ ms: number }>(`
+            SELECT ceil(extract(epoch FROM due_at - clock_timestamp()) * 1000)::int AS ms
+            FROM dispatch_jobs ORDER BY due_at LIMIT 1`);
+          next = rows.length ? Math.max(50, rows[0].ms) : undefined;
+        }
       } catch (e) {
         log(e);
         next = 750;
       }
-      await sleep(next, undefined, { signal: controller.signal }).catch(() => {});
+      // Do not miss a commit that happened during the two database reads.
+      if (!stopping && before === generation) await wait(next);
     }
   }
   const tasks = Array.from({ length: count }, run);
-  return async () => {
-    controller.abort();
-    await Promise.all(tasks);
+  return {
+    wake,
+    async stop() {
+      stopping = true;
+      wake();
+      await Promise.all(tasks);
+    },
   };
 }

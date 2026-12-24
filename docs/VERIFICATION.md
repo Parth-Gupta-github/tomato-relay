@@ -39,10 +39,14 @@ npm run test:browser
 | Check | Local result |
 | --- | --- |
 | TypeScript and build | Source, tests and scripts passed type checking. Fresh installation compiled. |
-| Integration suite | 13 passed, including 24 parallel creation retries, 12 competing webhook deliveries, 32 competing accepts, a second worker pool, lock wait past expiry, fleet isolation, cancellation, batching, surge, rate limits and SSE. |
+| Integration suite | 14 passed, including 24 parallel creation retries, 12 competing webhook deliveries, 32 competing accepts, a second worker pool, lock wait past expiry, fleet isolation, cancellation, batching, surge, rate limits, idle-worker wakeups and SSE. |
 | Wall clock | Late acceptance rejected and second rider assigned after 30.405 s. At 61 s of silence tracking was offline and support returned `RIDER_OFFLINE`. A heartbeat restored it. |
 | Browser | Headless Chrome completed payment through delivery, asked both questions, inspected events, changed speed, tested zoom, replayed and loaded Swagger. Widths of 320, 390, 760, 820 and 1280 px had no horizontal overflow. |
 | Packaging | Compose configuration validated. A clean install passed tests and served the root, docs JSON, health and font assets after development dependencies were pruned. |
 | Dependency scan | `npm audit` reported zero known vulnerabilities at verification time. |
 
-**Still to verify on the deployment** — build the image, check the public URL in a fresh browser, run the same signed deadline and load tests, and confirm billing and uptime through the judging period. Never point these scripts at an unrelated service.
+## Free configuration check
+
+The [Blueprint](../render.yaml) passed validation against [Render's JSON Schema](https://render.com/schema/render.yaml.json). A local process using its worker and pool settings delivered 300 orders with 100 moving riders in 20.402 seconds. It rejected 300 duplicate accepts with zero observed double assignments or server errors. The browser and wall-clock checks also passed. The idle test observed zero database pool acquisitions during four consecutive `/live` probes after workers finished scanning the empty queue.
+
+These results use local CPU and PostgreSQL. Render CPU limits, cold starts, and network latency to Neon still need public verification. Follow the [deployment checks](FREE_DEPLOYMENT.md) on a service you control.
