@@ -1,0 +1,44 @@
+{
+  "name": "tomato-relay",
+  "version": "1.0.0",
+  "description": "Payment-gated food delivery dispatch and live tracking",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "build": "tsc && node scripts/fonts.mjs",
+    "predev": "node scripts/fonts.mjs",
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "migrate": "tsx src/migrate.ts",
+    "test": "tsx --test --test-concurrency=1 test/*.test.ts",
+    "check": "tsc --noEmit && tsc -p tsconfig.tests.json",
+    "simulate": "tsx scripts/simulate.ts",
+    "admin": "tsx scripts/admin.ts",
+    "format": "prettier --write src scripts test public/*.js public/*.css"
+  },
+  "dependencies": {
+    "@fastify/jwt": "^10.2.10",
+    "@fastify/rate-limit": "^11.3.1",
+    "@fastify/static": "^10.1.12",
+    "@fastify/swagger": "^9.10.0",
+    "@fastify/swagger-ui": "^6.1.5",
+    "@fastify/type-provider-typebox": "^5.2.0",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@sinclair/typebox": "^0.34.52",
+    "dotenv": "^17.4.2",
+    "fastify": "^5.12.10",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}
