@@ -12,9 +12,15 @@ This setup uses one [Render Free web service](https://render.com/hosting/docker)
 
 1. Open the [Render dashboard](https://dashboard.render.com/) in a free Hobby workspace. Choose **New → Blueprint**. Connect GitHub with access limited to the Tomato Relay repository. The repo can remain private during testing.
 2. Select the `main` branch and the root [render.yaml](../render.yaml). Review the proposed resources. Expect **one Free web service** in Singapore. There is no separate worker, paid disk, cron job or Render database.
-3. Set `DATABASE_URL` to the pooled Neon URL and `DATABASE_URL_UNPOOLED` to the direct URL. Set `WEBHOOK_SECRET` to the exact payment webhook test value in the competition brief. Render generates `JWT_SECRET` separately. Do not upload a local `.env` or put any of these values in Git.
+3. Set `DATABASE_URL` to the pooled Neon URL and `DATABASE_URL_UNPOOLED` to the direct URL. In each Render **Value** field paste just one connection string, starting with `postgresql://`. Omit surrounding quotes, the variable name and any adjacent lines from `.env`. Set `WEBHOOK_SECRET` to the exact payment webhook test value in the competition brief, also without quotes. Render generates `JWT_SECRET` separately. Keep the local `.env` private.
 4. Confirm a zero cost estimate and apply the Blueprint. The root Dockerfile builds the app. The service listens on Render's assigned port. Code auto-deploys are off to conserve build minutes. To roll out a later commit, select **Manual Deploy → Deploy latest commit**.
 5. If the Blueprint flow is unavailable, use **New → Web Service** with this repository, Docker, Singapore and the Free instance. Mirror the variables from [render.yaml](../render.yaml), including a new random JWT secret of at least 32 characters. Set the health check to `/live`. Use a single instance.
+
+### Recover a failed startup
+
+If a connection string appeared in a log, [reset the affected Neon role password](https://neon.com/docs/manage/roles#reset-a-password) and restart the branch's compute to close existing sessions. Copy fresh pooled and direct URLs from **Connect** on that branch. Replace both values in your local environment and restart any local server.
+
+In Render, open the existing web service and select **Environment → Edit**. Update both URL fields, choose **Save only**, then **Manual Deploy → Deploy latest commit**. Check the commit on the deploy page. The startup log should say `Direct Postgres connection ready. Schema up to date.` Share only redacted logs.
 
 ## 3. Verify the public link
 

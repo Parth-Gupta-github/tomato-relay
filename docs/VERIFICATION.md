@@ -39,7 +39,7 @@ npm run test:browser
 | Check | Local result |
 | --- | --- |
 | TypeScript and build | Source, tests and scripts passed type checking. Fresh installation compiled. |
-| Integration suite | 16 passed on 27 December, including pooled/direct connection routing, TLS, 24 parallel creation retries, 12 competing webhook deliveries, 32 competing accepts, a second worker pool, lock wait past expiry, fleet isolation, cancellation, batching, surge, rate limits, idle-worker wakeups and SSE. |
+| Automated suite | 18 passed on 27 December, including quoted and malformed URL handling, pooled/direct connection routing, TLS, 24 parallel creation retries, 12 competing webhook deliveries, 32 competing accepts, a second worker pool, lock wait past expiry, fleet isolation, cancellation, batching, surge, rate limits, idle-worker wakeups and SSE. |
 | Wall clock | Late acceptance rejected and second rider assigned after 30.405 s. At 61 s of silence tracking was offline and support returned `RIDER_OFFLINE`. A heartbeat restored it. |
 | Browser | Headless Chrome completed payment through delivery, asked both questions, inspected events, changed speed, tested zoom, replayed and loaded Swagger. Widths of 320, 390, 760, 820 and 1280 px had no horizontal overflow. |
 | Packaging | Compose configuration validated. A clean install passed tests and served the root, docs JSON, health and font assets after development dependencies were pruned. |
@@ -65,3 +65,7 @@ PASS  Persisted DELIVERED in Neon, 1 payment, 1 winner, 0 slots held, 0 pending 
 ```
 
 The driver warned about future TLS defaults during this run. The application now selects `sslmode=verify-full` explicitly for both Neon connections. After a rebuild and restart, the pooled and direct connections reached the same database, and a notification sent through the pool reached a direct LISTEN session. Local HTTP requests to `/`, `/live`, `/health`, `/docs` and `/docs/json` all returned 200. Public HTTP hosting is a separate verification step.
+
+## Render startup regression on 27 December 2026
+
+The first Render build succeeded. Startup failed when the URL field included literal quotes. A synthetic credential reproduced the failure locally. After the fix, the production build started with both URLs double-quoted, migrated a temporary local PostgreSQL schema and served all five paths above with HTTP 200. Six malformed startup cases across the two fields produced field-specific errors without the synthetic credential or connection string in stdout or stderr. This test used local PostgreSQL. The hosted service still needs a redeploy and a public check.

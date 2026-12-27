@@ -11,11 +11,28 @@ function integer(key: string, fallback: number, max: number) {
   if (!Number.isInteger(n) || n < 1 || n > max) throw new Error('Invalid ' + key);
   return n;
 }
+
+function postgresUrl(key: 'DATABASE_URL' | 'DATABASE_URL_UNPOOLED', raw: string) {
+  // A dashboard can preserve dotenv's surrounding quotes as literal characters.
+  let value = raw.trim();
+  const quote = value[0];
+  if ((quote === '"' || quote === "'") && value.endsWith(quote)) {
+    value = value.slice(1, -1).trim();
+  }
+  // URL.parse returns null instead of throwing a TypeError with the password in .input.
+  // Reject embedded newlines before URL parsing silently joins two pasted env lines.
+  const url = /[\r\n\t]|["']$/.test(value) ? null : URL.parse(value);
+  if (!url?.hostname || (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:')) {
+    throw new Error(key + ' must contain a single PostgreSQL URL. Paste only the connection string.');
+  }
+  return url;
+}
+
 // Neon uses transaction pooling for queries. Migrations and LISTEN need a
 // session on the same origin database. Local Postgres can use one URL for both.
 export function databaseUrls(url: string, unpooled?: string) {
-  const app = new URL(url);
-  const direct = new URL(unpooled || url);
+  const app = postgresUrl('DATABASE_URL', url);
+  const direct = unpooled ? postgresUrl('DATABASE_URL_UNPOOLED', unpooled) : app;
   if (direct.hostname.includes('-pooler.')) {
     throw new Error('Set DATABASE_URL_UNPOOLED to the direct Neon connection string.');
   }

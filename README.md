@@ -149,6 +149,6 @@ The simulator defaults to 200 orders and 100 riders. Set `ORDERS=300` for the ev
 
 ## AI usage log
 
-On 27 December 2026, Codex assisted with Neon configuration, pooled and direct connection routing, TLS regression tests and verification of a synthetic delivery on Neon.
+On 27 December 2026, Codex assisted with Neon configuration, pooled and direct connection routing, TLS regression tests and verification of a synthetic delivery on Neon. It also reproduced the Render startup failure with synthetic credentials and tested the fix for quoted URLs and safe configuration errors.
 
 On 24 December 2026, OpenAI Codex assisted with architecture selection, the TypeScript and SQL implementation, UI, documentation, and test execution. The test runs exposed an enum parameter mismatch, a worker race over a rescheduled job and mobile layout overflow. Each was corrected and retested. The runtime support model is a separate local classifier. Review [the walkthrough](docs/WALKTHROUGH.md) and the source before attesting to personal understanding.
