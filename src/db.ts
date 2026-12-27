@@ -7,7 +7,8 @@ export function connect(config: Config) {
   const db = new pg.Pool({
     connectionString: config.url,
     max: config.poolSize,
-    connectionTimeoutMillis: 5000,
+    connectionTimeoutMillis: 15000,
+    enableChannelBinding: true,
     idleTimeoutMillis: 30000,
     statement_timeout: 10000,
     idle_in_transaction_session_timeout: 15000,
@@ -27,6 +28,14 @@ export async function transaction<T>(db: Pool, run: (tx: PoolClient) => Promise<
     throw e;
   } finally {
     tx.release();
+  }
+}
+export async function migrateDirect(config: Config) {
+  const direct = connect({ ...config, url: config.directUrl, poolSize: 1 });
+  try {
+    await migrate(direct);
+  } finally {
+    await direct.end();
   }
 }
 export async function migrate(db: Pool) {

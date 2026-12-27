@@ -29,6 +29,16 @@ Open the [simulator](http://localhost:3000), [Swagger UI](http://localhost:3000/
 
 The server reads `HOST`, `PORT`, `POOL_SIZE` and `WORKERS`. Set `ENABLE_EVAL=true` for evaluator accounts and `ENABLE_DEMO=true` for the root simulator. Both flags default to off when absent. Configure `TRUST_PROXY_HOPS=1` only behind one trusted proxy.
 
+### Run the app against Neon
+
+The checked-in `neon.ts` declares PostgreSQL only. After linking the intended branch, review the plan before applying it. `neon deploy` synchronizes Neon settings and pulls the connection strings. The Fastify server runs separately. Keep the local `.neon` link and both environment files private.
+
+- `DATABASE_URL` carries ordinary queries and transactions through Neon’s pooler.
+- `DATABASE_URL_UNPOOLED` connects directly for schema migrations and LISTEN. Both URLs must point to the same branch and database. A single direct URL works for local PostgreSQL.
+- The server gives process variables precedence, then reads `.env.local`, then `.env`. The single-instance idle worker mode defaults on for Neon unless you override it. Set `PARK_IDLE_WORKERS=false` with multiple API instances.
+- Run `npm run build` and `npm start`. Startup applies pending SQL migrations to the configured database. With the demo and evaluation flags enabled, run `npm run test:neon` in a second terminal using the same port. This creates one synthetic order and confirms payment, dispatch, SSE, support and final database state. The sample order and its history remain on the configured branch.
+- Keep `TEST_DATABASE_URL` pointed at a separate disposable local database ending in `_test`. The integration suite overrides both connection paths to use that database.
+
 ## Test logins and API flow
 
 There are no shared passwords. In Swagger, call **POST /api/eval/actors** with the example below. Copy the desired actor's token into **Authorize**. For direct HTTP, send `Authorization: Bearer <token>`. Each response creates a new isolated fleet. Create all actors for one scenario in the same call.
@@ -135,8 +145,10 @@ The simulator defaults to 200 orders and 100 riders. Set `ORDERS=300` for the ev
 | M7 | Local intent model, fact-bound tools, operations delay classification | Support and access tests |
 | G1–G2 | Race tests and 200-order moving-fleet simulator | [Test source](test/relay.test.ts) and [simulator](scripts/simulate.ts) |
 | Bonus | Combined pickups, demand-aware search radius, per-subject limits | Route, surge and 429 assertions |
-| Hosting | Dockerfile, Compose, [Render and Neon](docs/FREE_DEPLOYMENT.md) and [optional Railway setup](docs/RAILWAY.md) | Local verification only. Public deployment remains to be verified. |
+| Hosting | Dockerfile, Compose, [Render and Neon](docs/FREE_DEPLOYMENT.md) and [optional Railway setup](docs/RAILWAY.md) | Local Fastify server verified against Neon. Public HTTP deployment remains to be verified. |
 
 ## AI usage log
+
+On 27 December 2026, Codex assisted with Neon configuration, pooled and direct connection routing, TLS regression tests and verification of a synthetic delivery on Neon.
 
 On 24 December 2026, OpenAI Codex assisted with architecture selection, the TypeScript and SQL implementation, UI, documentation, and test execution. The test runs exposed an enum parameter mismatch, a worker race over a rescheduled job and mobile layout overflow. Each was corrected and retested. The runtime support model is a separate local classifier. Review [the walkthrough](docs/WALKTHROUGH.md) and the source before attesting to personal understanding.

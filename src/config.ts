@@ -1,5 +1,5 @@
 import { config } from 'dotenv';
-config({ quiet: true });
+config({ path: ['.env.local', '.env'], quiet: true });
 function required(key: string, min = 1) {
   const value = process.env[key];
   if (!value || value.length < min)
@@ -11,9 +11,30 @@ function integer(key: string, fallback: number, max: number) {
   if (!Number.isInteger(n) || n < 1 || n > max) throw new Error('Invalid ' + key);
   return n;
 }
+// Neon uses transaction pooling for queries. Migrations and LISTEN need a
+// session on the same origin database. Local Postgres can use one URL for both.
+export function databaseUrls(url: string, unpooled?: string) {
+  const app = new URL(url);
+  const direct = new URL(unpooled || url);
+  if (direct.hostname.includes('-pooler.')) {
+    throw new Error('Set DATABASE_URL_UNPOOLED to the direct Neon connection string.');
+  }
+  if (
+    app.hostname.endsWith('.neon.tech') &&
+    (app.hostname.replace('-pooler.', '.') !== direct.hostname || app.pathname !== direct.pathname)
+  ) {
+    throw new Error('Both Neon URLs must target the same endpoint and database.');
+  }
+  // Keep certificate and hostname verification explicit across pg driver upgrades.
+  for (const endpoint of [app, direct]) {
+    if (endpoint.hostname.endsWith('.neon.tech')) endpoint.searchParams.set('sslmode', 'verify-full');
+  }
+  return { url: app.href, directUrl: direct.href };
+}
 export function settings() {
+  const urls = databaseUrls(required('DATABASE_URL'), process.env.DATABASE_URL_UNPOOLED);
   return {
-    url: required('DATABASE_URL'),
+    ...urls,
     jwt: required('JWT_SECRET', 32),
     webhook: required('WEBHOOK_SECRET', 12),
     eval: process.env.ENABLE_EVAL === 'true',
@@ -21,7 +42,10 @@ export function settings() {
     host: process.env.HOST || '0.0.0.0',
     port: integer('PORT', 3000, 65535),
     workers: integer('WORKERS', 3, 12),
-    parkIdleWorkers: process.env.PARK_IDLE_WORKERS === 'true',
+    parkIdleWorkers:
+      process.env.PARK_IDLE_WORKERS === undefined
+        ? new URL(urls.url).hostname.endsWith('.neon.tech')
+        : process.env.PARK_IDLE_WORKERS === 'true',
     poolSize: integer('POOL_SIZE', 20, 100),
     proxyHops: process.env.TRUST_PROXY_HOPS === '1' ? 1 : 0,
   };

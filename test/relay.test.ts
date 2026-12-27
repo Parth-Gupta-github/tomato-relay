@@ -2,7 +2,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { settings, EVAL_FLEET } from '../src/config.js';
+import { databaseUrls, settings, EVAL_FLEET } from '../src/config.js';
 import { connect, migrate } from '../src/db.js';
 import { buildApp } from '../src/app.js';
 import { signPayment } from '../src/payments.js';
@@ -15,7 +15,8 @@ const schema = 'relay_' + randomBytes(10).toString('hex');
 url.searchParams.set('options', '-c search_path=' + schema + ',public');
 const config = {
   ...settings(),
-  url: url.href,
+  ...databaseUrls(url.href),
+  parkIdleWorkers: false,
   eval: true,
   demo: true,
   webhook: randomBytes(24).toString('hex'),
@@ -131,6 +132,34 @@ async function drain() {
     if (!(await Promise.all(Array.from({ length: 6 }, () => dispatchOne(db)))).some(Boolean)) return;
   assert.fail('Worker queue did not drain');
 }
+
+test('Neon connections route pooled queries and direct sessions to the same database', () => {
+  const direct = 'postgresql://ep-example.us-east-2.aws.neon.tech/neondb?sslmode=require';
+  const pooled = direct.replace('ep-example.', 'ep-example-pooler.');
+  const secure = direct.replace('require', 'verify-full');
+  assert.deepEqual(databaseUrls(pooled, direct), {
+    url: pooled.replace('require', 'verify-full'),
+    directUrl: secure,
+  });
+  assert.deepEqual(databaseUrls(direct), { url: secure, directUrl: secure });
+  assert.throws(() => databaseUrls(pooled), /DATABASE_URL_UNPOOLED/);
+  assert.throws(() => databaseUrls(pooled, direct.replace('neondb', 'other')), /same endpoint/);
+  assert.throws(() => databaseUrls(pooled, direct.replace('ep-example', 'ep-other')), /same endpoint/);
+  assert.equal(config.directUrl, url.href);
+});
+
+test('Neon verifies TLS on both connections, preserves options and leaves local URLs alone', () => {
+  const direct = 'postgresql://ep-example.us-east-2.aws.neon.tech/neondb?channel_binding=require';
+  const pooled = direct.replace('ep-example.', 'ep-example-pooler.') + '&sslmode=require';
+  const result = databaseUrls(pooled, direct);
+  for (const endpoint of [result.url, result.directUrl]) {
+    const params = new URL(endpoint).searchParams;
+    assert.equal(params.get('sslmode'), 'verify-full');
+    assert.equal(params.get('channel_binding'), 'require');
+  }
+  const local = 'postgresql://127.0.0.1:55439/relay_test';
+  assert.deepEqual(databaseUrls(local), { url: local, directUrl: local });
+});
 
 test('OpenAPI lists the contract, invalid inputs and JWT failures share the same envelope', async () => {
   const schema = (await (await fetch(base + '/docs/json')).json()) as any;

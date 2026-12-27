@@ -5,14 +5,14 @@ This setup uses one [Render Free web service](https://render.com/hosting/docker)
 ## 1. Create the PostgreSQL database
 
 1. Open the [Neon console](https://console.neon.tech/) and create a **Free** project named `tomato-relay`. Use PostgreSQL 17 and AWS Asia Pacific (Singapore) to keep it close to the web service.
-2. Select **Connect**, turn **Connection pooling** off, and select the connection string. Use the direct URL with its TLS options. A pooled hostname contains `-pooler` and is unsuitable for [LISTEN](https://neon.com/docs/connect/connection-pooling).
-3. Keep the connection string private. It contains a password. Enter it only in Render's secret field below. The app runs migrations on startup, including Neon's supported [cube](https://neon.com/docs/extensions/cube) and [earthdistance](https://neon.com/docs/extensions/earthdistance) extensions.
+2. Select **Connect** on the target branch. With **Connection pooling** enabled, use the URL with `-pooler` as `DATABASE_URL`. Turn pooling off to obtain `DATABASE_URL_UNPOOLED` for migrations and [LISTEN](https://neon.com/docs/connect/connection-pooling). Keep the same database and branch for both URLs and preserve the TLS options.
+3. Both strings contain passwords. Enter them only in the corresponding secret fields below. If you already linked this project with the Neon CLI, use the same branch. There is no need to create another project. The app runs migrations on startup, including Neon's supported [cube](https://neon.com/docs/extensions/cube) and [earthdistance](https://neon.com/docs/extensions/earthdistance) extensions.
 
 ## 2. Deploy the repository
 
 1. Open the [Render dashboard](https://dashboard.render.com/) in a free Hobby workspace. Choose **New → Blueprint**. Connect GitHub with access limited to the Tomato Relay repository. The repo can remain private during testing.
 2. Select the `main` branch and the root [render.yaml](../render.yaml). Review the proposed resources. Expect **one Free web service** in Singapore. There is no separate worker, paid disk, cron job or Render database.
-3. Set `DATABASE_URL` to the direct Neon URL. Set `WEBHOOK_SECRET` to the exact payment webhook test value in the competition brief. Render generates `JWT_SECRET` separately. Do not upload a local `.env` or put any of these values in Git.
+3. Set `DATABASE_URL` to the pooled Neon URL and `DATABASE_URL_UNPOOLED` to the direct URL. Set `WEBHOOK_SECRET` to the exact payment webhook test value in the competition brief. Render generates `JWT_SECRET` separately. Do not upload a local `.env` or put any of these values in Git.
 4. Confirm a zero cost estimate and apply the Blueprint. The root Dockerfile builds the app. The service listens on Render's assigned port. Code auto-deploys are off to conserve build minutes. To roll out a later commit, select **Manual Deploy → Deploy latest commit**.
 5. If the Blueprint flow is unavailable, use **New → Web Service** with this repository, Docker, Singapore and the Free instance. Mirror the variables from [render.yaml](../render.yaml), including a new random JWT secret of at least 32 characters. Set the health check to `/live`. Use a single instance.
 

@@ -52,7 +52,7 @@ export async function buildApp(config: Config, db: Pool, options = { workers: tr
     genReqId: () => randomUUID(),
   }).withTypeProvider<TypeBoxTypeProvider>();
   const log = (err: unknown) => app.log.error({ err }, 'Relay background task failed');
-  const gateway = new Gateway(db, config.url, log);
+  const gateway = new Gateway(db, config.directUrl, log);
   let workers: ReturnType<typeof startWorkers> | undefined;
   await app.register(jwt, {
     secret: config.jwt,

@@ -39,7 +39,7 @@ npm run test:browser
 | Check | Local result |
 | --- | --- |
 | TypeScript and build | Source, tests and scripts passed type checking. Fresh installation compiled. |
-| Integration suite | 14 passed, including 24 parallel creation retries, 12 competing webhook deliveries, 32 competing accepts, a second worker pool, lock wait past expiry, fleet isolation, cancellation, batching, surge, rate limits, idle-worker wakeups and SSE. |
+| Integration suite | 16 passed on 27 December, including pooled/direct connection routing, TLS, 24 parallel creation retries, 12 competing webhook deliveries, 32 competing accepts, a second worker pool, lock wait past expiry, fleet isolation, cancellation, batching, surge, rate limits, idle-worker wakeups and SSE. |
 | Wall clock | Late acceptance rejected and second rider assigned after 30.405 s. At 61 s of silence tracking was offline and support returned `RIDER_OFFLINE`. A heartbeat restored it. |
 | Browser | Headless Chrome completed payment through delivery, asked both questions, inspected events, changed speed, tested zoom, replayed and loaded Swagger. Widths of 320, 390, 760, 820 and 1280 px had no horizontal overflow. |
 | Packaging | Compose configuration validated. A clean install passed tests and served the root, docs JSON, health and font assets after development dependencies were pruned. |
@@ -50,3 +50,18 @@ npm run test:browser
 The [Blueprint](../render.yaml) passed validation against [Render's JSON Schema](https://render.com/schema/render.yaml.json). A local process using its worker and pool settings delivered 300 orders with 100 moving riders in 20.402 seconds. It rejected 300 duplicate accepts with zero observed double assignments or server errors. The browser and wall-clock checks also passed. The idle test observed zero database pool acquisitions during four consecutive `/live` probes after workers finished scanning the empty queue.
 
 These results use local CPU and PostgreSQL. Render CPU limits, cold starts, and network latency to Neon still need public verification. Follow the [deployment checks](FREE_DEPLOYMENT.md) on a service you control.
+
+## Neon verification on 27 December 2026
+
+The PostgreSQL-only policy matched the linked production branch. After `neon deploy` refreshed the local environment, `npm run build` succeeded. The first local integration run failed at startup because the local test cluster was stopped. Restarting it restored the suite.
+
+With the Fastify process on loopback and PostgreSQL on Neon, `npm run test:neon` completed a synthetic delivery. A direct connection checked the migration and confirmed the final rows written by the pooled API.
+
+```text
+PASS  Direct Neon migration check and pooled API readiness
+PASS  Signed payment, READY queue, rider offer and acceptance
+PASS  Authenticated SSE movement, ETA and grounded support
+PASS  Persisted DELIVERED in Neon, 1 payment, 1 winner, 0 slots held, 0 pending jobs
+```
+
+The driver warned about future TLS defaults during this run. The application now selects `sslmode=verify-full` explicitly for both Neon connections. After a rebuild and restart, the pooled and direct connections reached the same database, and a notification sent through the pool reached a direct LISTEN session. Local HTTP requests to `/`, `/live`, `/health`, `/docs` and `/docs/json` all returned 200. Public HTTP hosting is a separate verification step.
