@@ -2,9 +2,11 @@
 
 A payment-gated food delivery API with a durable dispatch queue, capacity reservations and live customer tracking. The browser simulator runs a real order through the service, using a signed mock payment and an illustrated Bengaluru route.
 
-**[Architecture](ARCHITECTURE.md) · [Verification](docs/VERIFICATION.md) · [Free deployment](docs/FREE_DEPLOYMENT.md) · [Code walkthrough](docs/WALKTHROUGH.md)**
+**[Live simulator](https://tomato-relay.onrender.com/) · [API docs](https://tomato-relay.onrender.com/docs) · [Health](https://tomato-relay.onrender.com/health) · [OpenAPI JSON](https://tomato-relay.onrender.com/docs/json)**
 
-Deploy with the [Render Blueprint](render.yaml) and a Neon Free database. The [no-card setup guide](docs/FREE_DEPLOYMENT.md) covers secrets, the idle-worker setting and first-request delays. Render Free can take about a minute to wake after 15 idle minutes.
+The simulator starts a synthetic order on page load. Select **4× speed** to watch it through delivery. On Render Free, the first request after 15 idle minutes can take about a minute to wake the service.
+
+**[Architecture](ARCHITECTURE.md) · [Verification](docs/VERIFICATION.md) · [Free deployment](docs/FREE_DEPLOYMENT.md) · [Code walkthrough](docs/WALKTHROUGH.md)**
 
 ![Dispatch simulator with a moving rider, changing ETA, order timeline and API event stream](docs/simulator.png)
 
@@ -132,7 +134,7 @@ npm run test:deadlines
 npm run test:browser
 ```
 
-The simulator defaults to 200 orders and 100 riders. Set `ORDERS=300` for the evaluation burst, or set `BASE_URL` for a deployment you control. The browser script uses a new headless Chrome context. The [verification log](docs/VERIFICATION.md) gives measured results and limitations.
+The simulator defaults to 200 orders and 100 riders. Set `ORDERS=300` for the evaluation burst, or set `BASE_URL` for a deployment you control. Rider location updates run on their own five-second schedule. The output includes the measured intervals between requests for each rider. The browser script uses a new headless Chrome context. The [verification log](docs/VERIFICATION.md) gives measured results and limitations.
 
 ## Feature status
 
@@ -145,9 +147,11 @@ The simulator defaults to 200 orders and 100 riders. Set `ORDERS=300` for the ev
 | M7 | Local intent model, fact-bound tools, operations delay classification | Support and access tests |
 | G1–G2 | Race tests and 200-order moving-fleet simulator | [Test source](test/relay.test.ts) and [simulator](scripts/simulate.ts) |
 | Bonus | Combined pickups, demand-aware search radius, per-subject limits | Route, surge and 429 assertions |
-| Hosting | Dockerfile, Compose, [Render and Neon](docs/FREE_DEPLOYMENT.md) and [optional Railway setup](docs/RAILWAY.md) | Local Fastify server verified against Neon. Public HTTP deployment remains to be verified. |
+| Hosting | Dockerfile, Compose, [Render and Neon](docs/FREE_DEPLOYMENT.md) and [optional Railway setup](docs/RAILWAY.md) | [Public HTTP, Chrome, timing and load checks](docs/VERIFICATION.md#public-deployment) |
 
 ## AI usage log
+
+On 27 December 2026, Codex tested the public Render deployment, recorded the results and separated the simulator's location timer from offer polling after observing delayed updates over HTTPS.
 
 On 27 December 2026, Codex assisted with Neon configuration, pooled and direct connection routing, TLS regression tests and verification of a synthetic delivery on Neon. It also reproduced the Render startup failure with synthetic credentials and tested the fix for quoted URLs and safe configuration errors.
 

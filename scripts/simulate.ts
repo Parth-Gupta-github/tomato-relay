@@ -29,6 +29,8 @@ const readyAt = new Map<string, number>(),
 const delivered = new Set<string>(),
   latencies: number[] = [];
 const active = new Map<string, number>();
+const previousPing = new Map<string, number>();
+const pingIntervals: number[] = [];
 const near = {
   lat: Number(process.env.SIM_LAT ?? 12.9716),
   lng: Number(process.env.SIM_LNG ?? 77.5946),
@@ -81,13 +83,31 @@ const shops: Account[] = actors.restaurants;
 const byOrder = new Map<string, Account>();
 const move = (r: Account, id: string, status: string) => call('orders/' + id + '/status', r, { status });
 async function position(r: Account, i: number) {
-  const angle = i * 2.39 + (Date.now() - start) / 18000;
+  const sent = Date.now();
+  const previous = previousPing.get(r.id);
+  if (previous !== undefined) pingIntervals.push(sent - previous);
+  previousPing.set(r.id, sent);
+  const angle = i * 2.39 + (sent - start) / 18000;
   const delta = 0.001 + (i % 13) * 0.0005;
   await call('riders/' + r.id + '/location', r, {
     lat: near.lat + delta * Math.cos(angle),
     lng: near.lng + delta * Math.sin(angle),
   });
   pings++;
+}
+// The public API can take seconds to poll a whole fleet. Keep location updates
+// independent of that loop, without overlapping two batches or replaying missed ticks.
+async function moveFleet(next: number, signal: AbortSignal) {
+  while (!signal.aborted) {
+    try {
+      await sleep(Math.max(0, next - Date.now()), undefined, { signal });
+    } catch (error) {
+      if (signal.aborted) return;
+      throw error;
+    }
+    next = Date.now() + 5000;
+    await parallel(riders, 16, position);
+  }
 }
 async function place(c: Account, i: number) {
   const shop = shops[i % shops.length];
@@ -153,32 +173,42 @@ async function poll(r: Account) {
 console.log(
   'Starting ' + N + ' orders and ' + riderCount + ' moving riders against ' + new URL(base).origin,
 );
+const firstPing = Date.now();
 await parallel(riders, 16, position);
+const stopMoving = new AbortController();
+const movement = moveFleet(firstPing + 5000, stopMoving.signal).catch((e) => {
+  failure = e;
+});
 const creation = parallel(customers, 18, place).catch((e) => {
   failure = e;
 });
-let lastPing = Date.now();
-while (delivered.size < N) {
-  if (failure) throw failure;
-  if (Date.now() - start > 120000)
-    throw Error('Two-minute deadline reached with ' + delivered.size + ' deliveries');
-  if (Date.now() - lastPing >= 4800) {
-    lastPing = Date.now();
-    await parallel(riders, 16, position);
+try {
+  while (delivered.size < N) {
+    if (failure) throw failure;
+    if (Date.now() - start > 120000)
+      throw Error('Two-minute deadline reached with ' + delivered.size + ' deliveries');
+    await parallel(riders, 16, poll);
+    await sleep(300);
   }
-  await parallel(riders, 16, poll);
-  await sleep(300);
+  await creation;
+  await Promise.all(pending);
+} finally {
+  stopMoving.abort();
+  await movement;
 }
-await creation;
-await Promise.all(pending);
+if (failure) throw failure;
 assert.equal(assigned.size, N);
 assert.equal(delivered.size, N);
 assert.equal(
   [...active.values()].reduce((a, b) => a + b, 0),
   0,
 );
-latencies.sort((a, b) => a - b);
-const percentile = (p: number) => latencies[Math.ceil(N * p) - 1];
+function distribution(samples: number[]) {
+  if (!samples.length) return null;
+  samples.sort((a, b) => a - b);
+  const percentile = (p: number) => samples[Math.ceil(samples.length * p) - 1];
+  return { p50: percentile(0.5), p95: percentile(0.95), max: percentile(1) };
+}
 console.log(
   JSON.stringify(
     {
@@ -192,7 +222,8 @@ console.log(
       capacity: 2,
       pings,
       requests,
-      ready_to_accept_ms: { p50: percentile(0.5), p95: percentile(0.95), max: percentile(1) },
+      ping_interval_ms: distribution(pingIntervals),
+      ready_to_accept_ms: distribution(latencies),
       elapsed_seconds: (Date.now() - start) / 1000,
     },
     null,
